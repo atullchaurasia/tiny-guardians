@@ -1,0 +1,12 @@
+{
+  "name": "tiny-guardians",
+  "description": "Tiny animated ninjas for Claude Code. Fan-made.",
+  "owner": { "name": "Sandy" },
+  "plugins": [
+    {
+      "name": "tiny-guardians",
+      "source": "./",
+      "description": "Tiny ninjas on your Claude Code prompt."
+    }
+  ]
+}

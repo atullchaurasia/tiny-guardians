@@ -5,8 +5,9 @@ import { toHalves, toQuarters, toSixths } from './draw/cells'
 import { toRects } from './draw/pixels'
 import type { StageShow } from './scenes/draw'
 import { CLICK_TICKS, CORNER, STAGE, TICK_MS, castOf, crop, draw } from './scenes/draw'
+import { PROGRAM } from './scenes/program'
 import type { Area, Art } from './scenes/stage'
-import { GRAIN } from './scenes/stage'
+import { GRAIN, MOST_FOOTING } from './scenes/stage'
 import { LASTS } from './scenes/team'
 import type { Sprite } from './sprites/ninjas'
 import { palette } from './sprites/ninjas'
@@ -14,7 +15,11 @@ import { lastingShowOf, showOf } from './state'
 
 export type StageProps = {
   scene: Scene
+  /** Every animation in turn, whatever goes on. */
+  isDemo: boolean
   isCalm: boolean
+  /** In a strip of its own, where nothing is beneath and the top may be cut. */
+  isBand: boolean
   art: Art
   /** The room there is, in cells. */
   columns: number
@@ -26,8 +31,8 @@ type Surface = ClientSurface<Sprite>
 /** A show stays this long, so quick tools do not flicker. */
 const HOLD_TICKS = 8
 
-/** The most rows of text they stand on. */
-const MOST_FOOTING = 2
+/** The least that shows a ninja with its props, in pixels. */
+const SCENE_WIDTH = 46
 
 /** Where a still picture is taken: props all there, feet on the ground. */
 const STILL_TICK = 59
@@ -48,6 +53,8 @@ type Clock = {
   joined: Map<string, number>
   click?: { x: number; at: number }
   isEntering: boolean
+  /** Which number of the demo is on; past the last one it is over. */
+  number?: number
   /** The parts that had something beneath them, left out until the next show. */
   hidden: Set<string>
   /** Rows of text the team stands above, and for how many ticks there were others. */
@@ -67,6 +74,12 @@ const Stage: ClientModule<StageProps, Sprite> = (props, surface) => {
 
   const sprite = clock ? picture(clock, surface) : still(props, surface)
   const { Box, Text } = surface.elements
+  const title = clock?.number === undefined ? undefined : PROGRAM[clock.number]?.name
+  const caption = title !== undefined && (
+    <Box position="absolute" top={0} left={0}>
+      <Text>{title}</Text>
+    </Box>
+  )
 
   if (props.art === 'boxes') {
     const { across, down } = GRAIN.boxes
@@ -83,6 +96,7 @@ const Stage: ClientModule<StageProps, Sprite> = (props, surface) => {
             backgroundColor={r.color}
           />
         ))}
+        {caption}
       </Box>
     )
   }
@@ -100,6 +114,7 @@ const Stage: ClientModule<StageProps, Sprite> = (props, surface) => {
           ))}
         </Box>
       ))}
+      {caption}
     </Box>
   )
 }
@@ -154,7 +169,14 @@ function advance(clock: Clock, surface: Surface) {
   for (const id of scene.helpers) if (!clock.joined.has(id)) clock.joined.set(id, clock.time)
   if (clock.click && clock.time - clock.click.at >= CLICK_TICKS) clock.click = undefined
 
-  if (scene.beat !== clock.beat && (isResting(clock.show) || clock.tick >= HOLD_TICKS)) {
+  if (clock.props.isDemo) {
+    perform(clock, surface)
+  } else if (clock.number !== undefined) {
+    clock.number = undefined
+    clock.beat = scene.beat
+    clock.foe = scene.foe
+    change(clock, showOf(scene))
+  } else if (scene.beat !== clock.beat && (isResting(clock.show) || clock.tick >= HOLD_TICKS)) {
     const next = showOf(scene)
     clock.beat = scene.beat
     clock.foe = scene.foe
@@ -183,6 +205,23 @@ function advance(clock: Clock, surface: Surface) {
   if (clock.shown !== before) surface.setState(next)
 }
 
+/** Moves the demo on to its next number, and says so when that was the last. */
+function perform(clock: Clock, surface: Surface) {
+  const now = PROGRAM[clock.number ?? -1]
+  if (clock.number !== undefined && !now) {
+    // Said again now and then, in case the first word was lost.
+    if (clock.tick % 10 === 0) surface.post({ isDemoOver: true })
+    return
+  }
+  if (now && clock.tick < (now.from ?? 0) + now.ticks) return
+
+  clock.number = (clock.number ?? -1) + 1
+  const next = PROGRAM[clock.number]
+  change(clock, next?.show ?? 'idle')
+  clock.tick = next?.from ?? 0
+  clock.click = next?.isClicked && { x: STAGE.width - 13, at: clock.time }
+}
+
 function change(clock: Clock, show: StageShow) {
   clock.isEntering = castOf(show) !== castOf(clock.show)
   clock.show = show
@@ -200,18 +239,25 @@ function lengthOf(show: StageShow): number {
 
 function picture(clock: Clock, surface: Surface): Sprite {
   const { props, show, tick, foe, isEntering, hidden, click, time, joined } = clock
+  const number = clock.number === undefined ? undefined : PROGRAM[clock.number]
+  const helpers = number
+    ? // One by one, a little over a second apart.
+      Array.from({ length: number.helpers ?? 0 }, (_, i) => tick - i * 12).filter(age => age >= 0)
+    : props.scene.helpers.map(id => time - (joined.get(id) ?? time))
   const stage = draw({
     show,
     tick,
-    foe,
-    bug: props.scene.bug,
-    helpers: props.scene.helpers.map(id => time - (joined.get(id) ?? time)),
+    foe: number ? 1 : foe,
+    bug: number ? 0 : props.scene.bug,
+    helpers,
     isEntering,
     isCalm: props.isCalm,
+    isNarrow: isNarrow(props),
     ...blocksOf(props.art),
     ...(click && { click: { x: click.x, age: time - click.at } }),
     isFree: (id, area) => {
-      if (!isClear(surface, props, area, clock.footing)) hidden.add(id)
+      // The demo was asked for, so it plays over the text.
+      if (!isClear(number ? [] : surface.beneath, props, area, clock.footing)) hidden.add(id)
       return !hidden.has(id)
     },
   })
@@ -234,11 +280,16 @@ function still(props: StageProps, surface: Surface): Sprite {
     helpers: helpers.map(() => 99),
     isEntering: false,
     isCalm: true,
+    isNarrow: isNarrow(props),
     ...blocksOf(props.art),
-    isFree: (_, area) => isClear(surface, props, area, footing),
+    isFree: (_, area) => isClear(surface.beneath, props, area, footing),
   })
 
   return fit(stage, props, footing)
+}
+
+function isNarrow({ columns, art }: StageProps): boolean {
+  return art === 'halves' && columns < SCENE_WIDTH
 }
 
 function blocksOf(art: Art) {
@@ -248,8 +299,10 @@ function blocksOf(art: Art) {
 /** The stage in the room there is, raised by the rows of text at its foot. */
 function fit(stage: Sprite, { columns, rows, art }: StageProps, footing: number): Sprite {
   const { across, down } = GRAIN[art]
-  const sprite = crop(stage, columns * across, rows * down)
-  const blank = '.'.repeat(sprite[0]!.length)
+  const cut = crop(stage, columns * across, rows * down)
+  const blank = '.'.repeat(cut[0]!.length)
+  // Room above the stage is there to rise into.
+  const sprite = [...Array<string>(rows * down - cut.length).fill(blank), ...cut]
 
   return [...sprite.slice(footing * down), ...Array<string>(footing * down).fill(blank)]
 }
@@ -269,16 +322,16 @@ function footingOf(surface: Surface, { columns, rows, art }: StageProps): number
 }
 
 /** Whether an area of the stage is in the room there is, with no text beneath. */
-function isClear(surface: Surface, props: StageProps, area: Area, footing: number): boolean {
+function isClear(beneath: Surface['beneath'], props: StageProps, area: Area, footing: number): boolean {
   const { columns, rows } = props
   const { across, down } = GRAIN[props.art]
   const x = area.x / across - (STAGE.width / across - columns)
   const y = area.y / down - (STAGE.height / down - rows) - footing
   const w = area.w / across
   const h = area.h / down
-  if (x < 0 || y < 0) return false
+  if (x < 0 || (y < 0 && !props.isBand)) return false
 
-  return !surface.beneath.some(
+  return !beneath.some(
     shape =>
       shape.x < x + w &&
       shape.x + shape.columns > x &&

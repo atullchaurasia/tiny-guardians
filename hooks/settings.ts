@@ -7,6 +7,7 @@ const HELP = [
   '/guardians on     show them',
   '/guardians off    hide them',
   '/guardians calm   no idle play and no flashes ("on" ends it)',
+  '/guardians demo   play every animation once; it stops when you send a message',
   'In a terminal:',
   '/guardians small  small and simple',
   '/guardians sharp  small, and like the desktop app. If the colors look wrong in',
@@ -15,7 +16,10 @@ const HELP = [
 ].join('\n')
 
 /** What `/guardians <args>` changes and answers. */
-export function command(args: string, now: Settings): { settings: Settings; text: string } {
+export function command(
+  args: string,
+  now: Settings,
+): { settings: Settings; text: string; isDemo?: true } {
   switch (args.trim().toLowerCase()) {
     case 'on':
       return { settings: { ...now, isOff: false, isCalm: false }, text: 'The ninjas are here.' }
@@ -23,6 +27,12 @@ export function command(args: string, now: Settings): { settings: Settings; text
       return { settings: { ...now, isOff: true }, text: 'The ninjas are hidden.' }
     case 'calm':
       return { settings: { ...now, isOff: false, isCalm: true }, text: 'The ninjas are here, and calm.' }
+    case 'demo':
+      return {
+        settings: { ...now, isOff: false },
+        text: 'All 21 animations, one after the other. Send a message to stop.',
+        isDemo: true,
+      }
     case 'small':
       return { settings: { ...now, terminalSize: 'small' }, text: 'The ninjas are small in a terminal.' }
     case 'sharp':

@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import { PROGRAM } from '../hooks/scenes/program'
 import { showOf } from '../hooks/state'
 import type { Scene } from '../types'
 
@@ -109,23 +110,78 @@ test('props step aside for text beneath them', async ($, on) => {
 
 test('they stand on a line of text at their feet, not in front of it', async $ => {
   const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
-  await ui.resize({ columns: 48, rows: 6 })
+  await ui.resize({ columns: 48, rows: 8 })
   await ui.advance(200)
   const lowest = async () => {
     const drawn = JSON.stringify(await ui.drawn(STAGE))
     const tops = [...drawn.matchAll(/"top":([\d.]+)/g)].map(m => Number(m[1]))
     return Math.max(...tops)
   }
-  expect((await lowest()) >= 5).toBe(true)
+  expect((await lowest()) >= 7).toBe(true)
 
-  await ui.setBeneath([{ x: 30, y: 5, columns: 18, rows: 1, kind: 'conversation' }])
+  await ui.setBeneath([{ x: 30, y: 7, columns: 18, rows: 1, kind: 'conversation' }])
   await ui.advance(1500)
-  expect((await lowest()) < 5).toBe(true)
+  expect((await lowest()) < 7).toBe(true)
 
-  await ui.setBeneath([{ x: 0, y: 0, columns: 48, rows: 6, kind: 'conversation' }])
+  await ui.setBeneath([{ x: 0, y: 0, columns: 48, rows: 8, kind: 'conversation' }])
   await ui.advance(1500)
-  expect((await lowest()) >= 5).toBe(true)
+  expect((await lowest()) >= 7).toBe(true)
   await ui.unmount()
+})
+
+test('text at their feet does not take the props away', async ($, on) => {
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const ui = await $.ui.mount({ ...BESIDE, surface: 'desktop' })
+  await ui.resize({ columns: 48, rows: 8 })
+  await ui.setBeneath([
+    { x: 30, y: 6, columns: 18, rows: 1, kind: 'conversation' },
+    { x: 30, y: 7, columns: 18, rows: 1, kind: 'conversation' },
+  ])
+  await $.turn.start({ text: '', turnId: 't' })
+  await ui.advance(3000)
+  // The thought bubble.
+  expect(JSON.stringify(await ui.drawn(STAGE))).toContain('#785AC8')
+  await ui.unmount()
+})
+
+test('the strip is there only while something goes on, and only with room', async ($, on) => {
+  on('store.set', () => ({ value: undefined }) as never)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
+  const mount = (columns: number, rows: number) =>
+    $.ui.mount({
+      plugin: 'tiny-guardians',
+      component: 'AbovePrompt',
+      surface: 'terminal',
+      viewport: { columns, rows, isFullscreen: true },
+      props: {
+        hasSurvey: false,
+        isCollapsed: false,
+        isWorking: false,
+        maxRows: Math.floor(rows / 2) - 5,
+        bodyColumns: columns - 5,
+        scroll: { offset: 0, bodyRows: Math.floor(rows / 2) - 5 },
+        view: {},
+      },
+    })
+  const big = await mount(145, 33)
+  const low = await mount(145, 24)
+  const isThere = async (ui: Drawn) => (await ui.find({ key: 'stage' })) !== undefined
+
+  expect(await isThere(big)).toBe(false)
+  await $.turn.start({ text: '', turnId: 't' })
+  expect(await isThere(big)).toBe(true)
+  expect(await isThere(low)).toBe(false)
+
+  await $.command.run({
+    command: 'guardians',
+    args: 'calm',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: true, columns: 145 },
+  } as never)
+  expect(await isThere(big)).toBe(false)
+  await big.unmount()
+  await low.unmount()
 })
 
 test('a failed command brings a bug, a good one the fight', async ($, on) => {
@@ -253,13 +309,72 @@ test('a click brings hearts, and five quiet minutes bring sleep', async $ => {
   const ui = await $.ui.mount(BESIDE)
   const shown = async () => JSON.stringify(await ui.drawn(STAGE))
   await ui.advance(300)
-  expect((await shown()).includes('#EB5A5A')).toBe(false)
+  expect((await shown()).includes('#F05A64')).toBe(false)
   await ui.pointer({ type: 'down', x: 84, y: 9, button: 'left' })
   await ui.advance(500)
-  expect(await shown()).toContain('#EB5A5A')
+  expect(await shown()).toContain('#F05A64')
 
   await ui.advance(301_000)
   // The moon.
-  expect(await shown()).toContain('#FFDC5A')
+  expect(await shown()).toContain('#EBEBC8')
+  await ui.unmount()
+})
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`${surface}: the demo plays every animation over the text, then ends`, async ($, on) => {
+    on('store.set', () => ({ value: undefined }) as never)
+    const ui = await $.ui.mount({ ...BESIDE, surface })
+    const run = (args: string) =>
+      $.command.run({
+        command: 'guardians',
+        args,
+        origin: { kind: 'composer' },
+        presentation: { isFullscreen: true, columns: 120 },
+      } as never)
+    const isDemo = async () => {
+      const stage = await ui.find({ key: 'stage' })
+      return (stage?.props as { props: { isDemo: boolean } }).props.isDemo
+    }
+
+    await ui.setBeneath([{ x: 0, y: 0, columns: 96, rows: 12, kind: 'conversation' }])
+    await run('demo')
+    expect(await isDemo()).toBe(true)
+    const names = PROGRAM.map(({ name }) => name)
+    const seen = new Set<string>()
+    let isFight = false
+    for (let i = 0; i < 80 && (await isDemo()); i += 1) {
+      await ui.advance(1500)
+      const drawn = JSON.stringify(await ui.drawn(STAGE))
+      for (const name of names) if (drawn.includes(`"${name}"`)) seen.add(name)
+      isFight ||= drawn.includes('#BE3C5A')
+    }
+    expect([...seen]).toEqual([...new Set(names)])
+    expect(seen.size).toBe(21)
+    expect(isFight).toBe(true)
+    expect(await isDemo()).toBe(false)
+    expect(await act(ui)).toBe('idle')
+    await ui.unmount()
+  })
+}
+
+test('a message ends the demo', async ($, on) => {
+  on('store.set', () => ({ value: undefined }) as never)
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  const ui = await $.ui.mount(BESIDE)
+  await $.command.run({
+    command: 'guardians',
+    args: 'demo',
+    origin: { kind: 'composer' },
+    presentation: { isFullscreen: true, columns: 120 },
+  } as never)
+  await ui.advance(1000)
+  expect(JSON.stringify(await ui.drawn(STAGE))).toContain('"Arriving"')
+
+  await $.turn.start({ text: '', turnId: 't' })
+  await ui.advance(3000)
+  const drawn = JSON.stringify(await ui.drawn(STAGE))
+  expect(drawn.includes('"Arriving"')).toBe(false)
+  // The thought bubble.
+  expect(drawn).toContain('#785AC8')
   await ui.unmount()
 })

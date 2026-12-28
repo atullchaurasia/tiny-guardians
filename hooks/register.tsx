@@ -1,11 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Size } from '../types'
+import type { Scene, Settings, Size } from '../types'
 import type { Art } from './scenes/stage'
-import { CORNER, GRAIN, STAGE } from './scenes/stage'
+import { CORNER, FLOAT, GRAIN, MOST_FOOTING, STAGE } from './scenes/stage'
 import { DEFAULTS, command, parse } from './settings'
-import { START, reduce } from './state'
+import { START, reduce, showOf } from './state'
 import type { Happening } from './state'
 
 
@@ -20,6 +20,7 @@ const settings = atom({ plugin: 'tiny-guardians', key: 'settings' } as const, DE
   shape: 'settings-4',
 })
 const isBroken = atom({ plugin: 'tiny-guardians', key: 'isBroken' } as const, false)
+const isDemo = atom({ plugin: 'tiny-guardians', key: 'isDemo' } as const, false)
 const faults = atom({ plugin: 'tiny-guardians', key: 'faults' } as const, 0)
 
 const RETRY_MS = 30_000
@@ -31,6 +32,15 @@ async function hear($: EngineInterface, happening: Happening) {
     await update($, scene, now => reduce(now, happening))
   } catch {
     // The next thing that happens puts the scene right.
+  }
+}
+
+/** Work comes before play. */
+async function endDemo($: EngineInterface) {
+  try {
+    await update($, isDemo, () => false)
+  } catch {
+    // It ends by itself.
   }
 }
 
@@ -61,7 +71,7 @@ async function setUp($: EngineInterface) {
     await $.command.register({
       name: 'guardians',
       description: 'Show, hide or calm the tiny ninjas',
-      argumentHint: 'on | off | calm',
+      argumentHint: 'on | off | calm | demo',
       immediate: true,
     })
   } catch {
@@ -93,12 +103,14 @@ export const register: Register = (on, options) => {
   on('command.run', { command: 'guardians' }, async ($, e) => {
     const answer = command(e.args, parse(await read($, settings)))
     await update($, settings, () => answer.settings)
+    await update($, isDemo, () => answer.isDemo === true)
     await $.store.set('settings', answer.settings)
 
     return { text: answer.text }
   })
 
   on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined) await endDemo($)
     await hear($, e.agentId === undefined ? { kind: 'turn' } : { kind: 'helperJoined', id: e.agentId })
 
     return next(e)
@@ -215,6 +227,7 @@ export const register: Register = (on, options) => {
     if (typeof data === 'object' && data !== null && 'settled' in data) {
       if (typeof data.settled === 'number') await hear($, { kind: 'settled', beat: data.settled })
     }
+    if (typeof data === 'object' && data !== null && 'isDemoOver' in data) await endDemo($)
 
     return next(e)
   })
@@ -227,8 +240,12 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'BesidePrompt' }, async ($, e, next) => {
     if (e.surface !== 'terminal' && e.surface !== 'desktop') return next(e)
-    const { isOff, isCalm, terminalSize } = parse(await read($, settings))
+    const now = parse(await read($, settings))
+    const { isOff, isCalm, terminalSize } = now
     if (isOff || (await read($, isBroken))) return next(e)
+    const isOnBand =
+      e.surface === 'terminal' && hasBand(e.viewport, now, await read($, scene), await read($, isDemo))
+    if (isOnBand) return next(e)
 
     const { floatRows, floatColumns } = e.props
     const right = e.surface === 'desktop' ? DESKTOP_INSET : 0
@@ -253,13 +270,41 @@ export const register: Register = (on, options) => {
             module="./stage.tsx"
             props={{
               scene: await read($, scene),
+              isDemo: await read($, isDemo),
               isCalm,
+              isBand: false,
               ...place,
             }}
             width={place.columns}
             height={place.rows}
           />
         </Box>
+      </Box>
+    )
+  })
+
+  // A terminal lets only a corner float, so whole scenes get a strip of their own.
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.surface !== 'terminal' || e.props.hasSurvey) return next(e)
+    const now = parse(await read($, settings))
+    if (now.isOff || (await read($, isBroken))) return next(e)
+    const shown = await read($, scene)
+    const isPlaying = await read($, isDemo)
+    if (!hasBand(e.viewport, now, shown, isPlaying)) return next(e)
+
+    const { Box, Client } = $.ui.resolve(e)
+    const columns = Math.min(e.props.bodyColumns, STAGE.width)
+    const rows = Math.min(e.props.maxRows, STAGE.height / GRAIN.halves.down)
+
+    return (
+      <Box justifyContent="flex-end">
+        <Client
+          key="stage"
+          module="./stage.tsx"
+          props={{ scene: shown, isDemo: isPlaying, isCalm: false, isBand: true, art: 'halves', columns, rows }}
+          width={columns}
+          height={rows}
+        />
       </Box>
     )
   })
@@ -288,13 +333,35 @@ export const register: Register = (on, options) => {
         <Client
           key="stage"
           module="./stage.tsx"
-          props={{ scene: await read($, scene), isCalm, ...place }}
+          props={{ scene: await read($, scene), isDemo: await read($, isDemo), isCalm, isBand: false, ...place }}
           width={place.columns}
           height={place.rows}
         />
       </Box>
     )
   })
+}
+
+/** Rows of the terminal's lower half that the prompt and its footer take. */
+const PROMPT_ROWS = 5
+/** The least that shows a scene: a ninja and most of its computer. */
+const BAND = { columns: 60, rows: 9 } as const
+
+/**
+ * Whether the scene plays in a strip above the prompt: only while something
+ * goes on, and only in a fullscreen terminal with the room.
+ */
+function hasBand(
+  viewport: { columns: number; rows: number; isFullscreen?: boolean } | undefined,
+  { isCalm, terminalSize }: Settings,
+  now: Scene,
+  isPlaying: boolean,
+): boolean {
+  if (!viewport?.isFullscreen || terminalSize !== 'big') return false
+  // Calm keeps the screen still, unless the demo is asked for.
+  if (!isPlaying && (isCalm || showOf(now) === 'idle')) return false
+
+  return viewport.columns >= BAND.columns && Math.floor(viewport.rows / 2) - PROMPT_ROWS >= BAND.rows
 }
 
 type Place = { columns: number; rows: number; art: Art }
@@ -305,9 +372,17 @@ const TERMINAL_ART: Record<Size, Art> = { small: 'quarters', sharp: 'sixths', bi
 function placeIn(columns: number, rows: number, art: Art): Place | undefined {
   const stage = roomFor(STAGE, art)
   const corner = roomFor(CORNER, art)
-  if (rows < stage.rows || columns < corner.columns) return cornerIn(columns, rows, art)
+  if (rows < stage.rows || columns < corner.columns) {
+    const place = cornerIn(columns, rows, art)
+    // Beside the ninja there is room for a butterfly, or a bug.
+    return place?.art === 'halves' ? { ...place, columns: Math.min(columns, FLOAT.columns) } : place
+  }
 
-  return { columns: Math.min(columns, stage.columns), rows: stage.rows, art }
+  return {
+    columns: Math.min(columns, stage.columns),
+    rows: Math.min(rows, stage.rows + MOST_FOOTING),
+    art,
+  }
 }
 
 /** Room for one ninja, in the small art where the full one does not fit. */

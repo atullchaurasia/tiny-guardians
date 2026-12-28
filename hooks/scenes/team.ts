@@ -1,8 +1,9 @@
 import type { Canvas } from '../draw/canvas'
+import { fill } from '../draw/canvas'
 import type { Role } from '../sprites/ninjas'
 import { ROLES, ninjas } from '../sprites/ninjas'
 import { ninja } from './ninja'
-import { bug, plane, plus, ring, snore } from './props'
+import { bug, computer, plane, plus, ring, snore } from './props'
 import { STAGE } from './stage'
 
 /** How long each one-off lasts, in ticks. */
@@ -12,7 +13,7 @@ export const LASTS = {
   done: 32,
   helperFail: 52,
   message: 48,
-  portal: 40,
+  portal: 44,
   letter: 44,
   job: 40,
   jobDone: 36,
@@ -21,11 +22,13 @@ export const LASTS = {
 /** Where the team lines up at the right of the stage; for a fight, at the left. */
 const LINE: Record<Role, number> = { A: 28, B: 47, C: 64, D: 81 }
 const FIGHT: Record<Role, number> = { A: 1, B: 18, C: 34, D: 51 }
+/** At work: the leader at the computer, the helpers behind. */
+const DESK: Record<Role, number> = { A: 53, B: 0, C: 18, D: 35 }
 
 const FOES = [
-  { w: 16, h: 15 },
-  { w: 19, h: 18 },
-  { w: 22, h: 21 },
+  { w: 24, h: 20 },
+  { w: 26, h: 22 },
+  { w: 29, h: 24 },
 ] as const
 
 const HOPS = [-1, 1, 3, 4, 4, 3, 1, -1] as const
@@ -118,8 +121,14 @@ function flash(canvas: Canvas, role: Role, x: number, age: number) {
 }
 
 /** A helper pops in beside the leader; `age` counts from when it joined. */
-export function join(canvas: Canvas, role: Role, tick: number, age: number, isCalm: boolean) {
-  const x = LINE[role]
+export function join(
+  canvas: Canvas,
+  role: Role,
+  tick: number,
+  age: number,
+  isCalm: boolean,
+  x = LINE[role],
+) {
   const time = tick + ROLES.indexOf(role) * 7
   ninja(canvas, role, x, tick, {
     lift: age < 6 ? [1, 3, 5, 5, 3, 1][age]! : time % 20 >= 12 ? -1 : 0,
@@ -133,11 +142,15 @@ export function join(canvas: Canvas, role: Role, tick: number, age: number, isCa
 /** The leader throws a paper plane, and the helper catches it. */
 export function message(canvas: Canvas, tick: number) {
   const flown = Math.min(Math.max(tick - 6, 0) / 24, 1)
-  ninja(canvas, 'A', LINE.A, tick, { lift: tick >= 4 && tick < 9 ? 2 : 0, hasAura: true })
-  ninja(canvas, 'C', 80, tick, { lift: tick >= 30 && tick < 38 ? HOPS[tick - 30]! : 0 })
-  if (tick >= 6) {
-    plane(canvas, 40 + Math.round(flown * 34), 12 - Math.round(flown * (1 - flown) * 36))
-  }
+  ninja(canvas, 'A', LINE.A, tick, { lift: tick >= 4 && tick < 9 ? 2 : 0, hasGear: true })
+  const lift = tick >= 30 && tick < 38 ? HOPS[tick - 30]! : 0
+  ninja(canvas, 'C', 78, tick, { lift, hasGear: true })
+  if (tick < 6 || tick >= 36) return
+  const x = 44 + Math.round(flown * 28)
+  const y = 5 - Math.round(flown * (1 - flown) * 20)
+  plane(canvas, x, y)
+  // It leaves a trail.
+  for (let i = 1; i <= 3 && flown < 1; i += 1) fill(canvas, x - i * 4, y + 4 + (i >> 1), 1, 1, '1')
 }
 
 /** Fast asleep, each breathing in its own time. */
@@ -145,6 +158,16 @@ export function doze(canvas: Canvas, role: Role, x: number, tick: number, canSno
   const time = tick + ROLES.indexOf(role) * 9
   ninja(canvas, role, x, tick, { lift: time % 36 >= 18 ? -1 : 0, isBlinking: true })
   if (canSnore && (role === 'A' || role === 'C')) snore(canvas, x + 11, 9, time)
+}
+
+/** The leader at the computer, and a helper behind for each subagent. */
+export function atDesk(canvas: Canvas, ages: readonly number[], tick: number, isCalm: boolean) {
+  computer(canvas)
+  ages.slice(0, 3).forEach((age, i) => {
+    const role = ROLES[i + 1]!
+    join(canvas, role, tick, age, isCalm, DESK[role])
+  })
+  join(canvas, 'A', tick, 99, isCalm, DESK.A)
 }
 
 export const lineX = (role: Role) => LINE[role]

@@ -10,7 +10,7 @@ export function computer(canvas: Canvas) {
   fill(canvas, SCREEN.x - 1, SCREEN.y - 1, SCREEN.w + 2, SCREEN.h + 2, 'A')
   fill(canvas, SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, 'D')
   fill(canvas, 83, 17, 3, 6, 'A')
-  fill(canvas, 78, 22, 13, 2, 'A')
+  fill(canvas, 78, 22, 13, 2, 'L')
 }
 
 /** One line of writing on the screen, `row` from 0 to 5. */
@@ -110,12 +110,48 @@ export function bug(
   }
 }
 
-const TICK = ['.......G', '......GG', 'G....GG.', 'GG..GG..', '.GGGG...', '..GG....'] as const
-const CROSS = ['RR...RR', '.RR.RR.', '..RRR..', '..RRR..', '.RR.RR.', 'RR...RR'] as const
-const ENVELOPE = ['WWWWWWWWW', 'WSWWWWWSW', 'WWSWWWSWW', 'WWWSSSWWW', 'WWWWWWWWW'] as const
-const PLANE = ['WW.......', '.WWWWW...', '..SWWWWWW', '..SSWW...', '...S.....'] as const
-const HEART = ['.1.1.', '11111', '.111.', '..1..'] as const
-const LETTER_Z = ['WWWW', '..W.', '.W..', 'WWWW'] as const
+const TICK = [
+  '........G.', '.......GGG', '......GGG.', '.G...GGG..',
+  'GGG.GGG...', '.GGGGG....', '..GGG.....', '...G......',
+] as const
+const CROSS = [
+  '.......X.', '.X....XXX', 'XXX..XXX.', '.XXXXXX..', '..XXXX...',
+  '..XXXX...', '.XXXXXX..', 'XXX..XXX.', '.X....XXX', '.......X.',
+] as const
+const ENVELOPE = [
+  'MMMMMMMMMM', 'MMWWWWWMMM', 'MWMMWMMWWM', 'MWWWMWWWWM', 'MWWWWWWWWM', 'MWWWWWWWWM', 'MMMMMMMMMM',
+] as const
+const PLANE = [
+  'WW..........', '.WWW........', '..WWWWW.....', '..WWWWWWWW..', '...WWWWWWWWW',
+  '..WWWWWWWW..', '..WWWWW.....', '.WWW........', 'WW..........',
+] as const
+const HEART = ['XX.XX', 'XX.XX', '.XXX.', '..X..'] as const
+const NOTE = ['..W', '..W', '..W', '..W', 'WWW', 'WWW'] as const
+const MOON = [
+  '......V......', '......VV.....', '.......VV....', '.......VVV...', '.......VVVV..', '.......VVVV..',
+  '......VVVVV..', '......VVVVV..', '.....VVVVVV..', '...VVVVVVV...', 'VVVVVVVVV....', '.VVVVVVV.....',
+  '..VVVVV......',
+] as const
+const CAP = [
+  '..............WWW...', '.............WWWWW..', '.............WWWWW..', '............NWWWWW..',
+  '...........NNNWWW...', '.........NNNN.......', '.......NNNNNN.......', '.....NNNNNNN........',
+  '....NNNNNNNN........', '..NNNNNNNNN.........', 'NNNNNNNNNNN.........',
+] as const
+const CLOCK = [
+  '.....WWWWW.....', '...WW.....WW...', '..W.........W..', '.W.....W.....W.', '.W.....W.....W.',
+  'W......W......W', 'W......W......W', 'W......W......W', 'W.............W', 'W.............W',
+  '.W...........W.', '.W...........W.', '..W.........W..', '...WW.....WW...', '.....WWWWW.....',
+] as const
+const WINGS = {
+  folded: ['F...F', 'FF.FF', 'FF.FF', '.FFF.', '.F.F.', '.F.F.'],
+  spread: ['F.......F', 'FF.....FF', 'FFFF.FFFF', '.FFFFFFF.', '.FF...FF.', '.F.....F.'],
+} as const
+const WIFI = [
+  { art: ['.WWW.', 'W...W'], x: 82, y: 10 },
+  { art: ['..WWWWW..', 'WW.....WW'], x: 80, y: 7 },
+  { art: ['...WWWWWWW...', 'WWW.......WWW'], x: 78, y: 4 },
+] as const
+const LETTER_Z = ['ZZZ', '.Z.', 'ZZZ'] as const
 const DIGITS = [
   '111101101101111', '010110010010111', '111001111100111', '111001111001111', '101101111001001',
   '111100111001111', '111100111101111', '111001010010010', '111101111101111', '111101111001111',
@@ -125,78 +161,70 @@ export const tickMark = (canvas: Canvas, x: number, y: number) => stamp(canvas, 
 export const cross = (canvas: Canvas, x: number, y: number) => stamp(canvas, CROSS, x, y)
 export const envelope = (canvas: Canvas, x: number, y: number) => stamp(canvas, ENVELOPE, x, y)
 export const plane = (canvas: Canvas, x: number, y: number) => stamp(canvas, PLANE, x, y)
+export const note = (canvas: Canvas, x: number, y: number) => stamp(canvas, NOTE, x, y)
+export const nightcap = (canvas: Canvas, x: number, y: number) => stamp(canvas, CAP, x, y)
+export const sweat = (canvas: Canvas, x: number, y: number) => fill(canvas, x, y, 2, 4, 'T')
+export const moon = (canvas: Canvas, x: number, y: number) => stamp(canvas, MOON, x, y)
 
-const SNUG_Z = ['WWWW', 'WWWW', '..W.', '..W.', '.W..', '.W..', 'WWWW', 'WWWW']
+/** A signal on the computer's screen, of up to three waves. */
+export function wifi(canvas: Canvas, waves: number) {
+  fill(canvas, 83, 13, 3, 2, 'W')
+  for (const { art, x, y } of WIFI.slice(0, waves)) stamp(canvas, art, x, y)
+}
 
-/** Three sleepy letters, rising and swaying from a point. */
+const SNUG_Z = ['ZZZZ', 'ZZZZ', '..Z.', '..Z.', '.Z..', '.Z..', 'ZZZZ', 'ZZZZ']
+
+/** Sleepy letters, one after the other, away up to the right. */
 export function snore(canvas: Canvas, x: number, y: number, tick: number) {
-  const time = Math.floor(tick / 3) % 12
-  for (let i = 0; i < 2; i += 1) {
-    const rise = (time + i * 6) % 12
-    if (rise >= 9) continue
+  const time = Math.floor(tick / 5) % 5
+  if (canvas.blocks === 'quarters') {
     // One at a time at the small size, and clear of the head.
-    if (canvas.blocks !== 'quarters') stamp(canvas, LETTER_Z, x + (rise % 4 < 2 ? 0 : 1) + i, y - rise)
-    else if (i === 0) stamp(canvas, SNUG_Z, (x & ~1) + 2, (y - 5 - rise) & ~1)
+    if (time < 4) stamp(canvas, SNUG_Z, (x & ~1) + 2, (y - 5 - time * 2) & ~1)
+    return
   }
+  for (let i = 0; i < Math.min(time, 3); i += 1) stamp(canvas, LETTER_Z, x + i * 3, y - i * 3)
 }
 
-/** Hearts rising from where a ninja was clicked. */
-export function hearts(canvas: Canvas, x: number, age: number) {
-  for (let i = 0; i < 3; i += 1) {
+/** A heart on either side of a ninja that was clicked, rising. */
+export function hearts(canvas: Canvas, x: number, age: number, top: number) {
+  for (const [i, dx] of [-10, 5].entries()) {
     const rise = age - i * 3
-    if (rise >= 0 && rise < 12) stamp(canvas, HEART, x - 8 + i * 6, 12 - rise)
+    const y = Math.max(12 - rise + top / 2, top)
+    if (rise >= 0 && rise < 14) stamp(canvas, HEART, Math.min(x, STAGE.width - 10) + dx, y)
   }
 }
 
-/** A round doorway of two turning arcs. */
+/** A round doorway: two arcs, one in the other, turning against each other. */
 export function portal(canvas: Canvas, x: number, y: number, tick: number) {
-  for (let i = 0; i < 40; i += 1) {
-    const turn = i / 40 + tick / 24
-    if ((turn * 2) % 1 > 0.85) continue
-    const angle = (i / 40) * Math.PI * 2
-    const pixel = Math.floor(turn * 2) % 2 === 0 ? 'U' : 'P'
-    fill(canvas, x + Math.round(Math.cos(angle) * 5), y + Math.round(Math.sin(angle) * 8), 2, 1, pixel)
+  for (const [radius, pixel, way] of [[11, '3', 1], [7, 'Y', -1]] as const) {
+    for (let i = 0; i < 100; i += 1) {
+      if ((i / 100 + 2 + (way * (tick % 48)) / 48) % 1 > 0.8) continue
+      const angle = (i / 100) * Math.PI * 2
+      const [dx, dy] = [Math.cos(angle), Math.sin(angle)]
+      fill(canvas, x + Math.round(dx * radius), y + Math.round(dy * radius), 1, 1, pixel)
+      fill(canvas, x + Math.round(dx * (radius - 0.7)), y + Math.round(dy * (radius - 0.7)), 1, 1, pixel)
+    }
   }
 }
 
 /** A small terminal, for a command in the background. */
 export function terminal(canvas: Canvas) {
-  fill(canvas, 74, 8, 20, 14, 'A')
-  fill(canvas, 75, 9, 18, 12, 'D')
-  fill(canvas, 75, 9, 18, 2, 'M')
-  fill(canvas, 79, 22, 10, 2, 'A')
+  fill(canvas, 72, 6, 24, 18, 'A')
+  fill(canvas, 74, 8, 20, 14, 'D')
 }
 
-export function moon(canvas: Canvas, x: number, y: number) {
-  for (let dy = 0; dy < 7; dy += 1) {
-    for (let dx = 0; dx < 7; dx += 1) {
-      const isDisc = (dx - 3) ** 2 + (dy - 3) ** 2 <= 11
-      const isBite = (dx - 5) ** 2 + (dy - 2) ** 2 <= 8
-      if (isDisc && !isBite) fill(canvas, x + dx, y + dy, 1, 1, 'Y')
-    }
-  }
-}
-
-/** A clock whose hand goes round. */
+/** A clock whose golden hand goes round. */
 export function clockFace(canvas: Canvas, x: number, y: number, tick: number) {
-  for (let dy = -5; dy <= 5; dy += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      const far = dx * dx + dy * dy
-      if (far <= 29) fill(canvas, x + dx, y + dy, 1, 1, far >= 18 ? 'A' : 'W')
-    }
-  }
+  stamp(canvas, CLOCK, x, y)
   const angle = (Math.floor(tick / 4) / 12) * Math.PI * 2
-  for (let i = 0; i <= 3; i += 1) {
-    fill(canvas, x + Math.round(Math.sin(angle) * i), y - Math.round(Math.cos(angle) * i), 1, 1, 'k')
+  for (let i = 1; i <= 5; i += 1) {
+    fill(canvas, x + 7 + Math.round(Math.sin(angle) * i), y + 7 - Math.round(Math.cos(angle) * i), 1, 1, 'Y')
   }
 }
 
 export function butterfly(canvas: Canvas, x: number, y: number, tick: number) {
-  if (tick % 4 < 2) {
-    stamp(canvas, ['FF...FF', 'FFF.FFF', '.FF1FF.', '.FF.FF.'], x, y)
-  } else {
-    stamp(canvas, ['.F.F.', '.FFF.', '.F1F.', '.F.F.'], x + 1, y)
-  }
+  if (tick % 6 < 3) stamp(canvas, WINGS.spread, x, y)
+  else stamp(canvas, WINGS.folded, x + 2, y)
 }
 
 /** How many more helpers there are than the stage holds. */

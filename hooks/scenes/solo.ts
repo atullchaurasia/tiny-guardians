@@ -12,10 +12,15 @@ import {
   envelope,
   highlight,
   line,
+  nightcap,
+  note,
   portal,
+  ring,
   snore,
+  sweat,
   terminal,
   tickMark,
+  wifi,
 } from './props'
 
 /** The shows one ninja plays beside a prop. */
@@ -57,7 +62,7 @@ export const solos: Record<SoloShow, Solo> = {
     pose: t => ({ lift: at([1, 2, 4, 5, 4, 2], t), isFluttering: t % 6 < 3 }),
     props: (canvas, t) => {
       computer(canvas)
-      fill(canvas, 51, 23, 20, 1, 'W')
+      fill(canvas, 51, 23, 20, 1, 'L')
       LINES.slice(0, Math.floor(t / 5) % 8).forEach((w, i) =>
         line(canvas, i, w, i % 3 === 0 ? 'G' : 'W'),
       )
@@ -112,7 +117,7 @@ export const solos: Record<SoloShow, Solo> = {
     pose: t => ({ lift: t % 4 < 2 ? 0 : -1, isBlinking: t % 41 === 30 }),
     props: (canvas, t) => {
       computer(canvas)
-      fill(canvas, 65, 23, 7, 1, 'W')
+      fill(canvas, 65, 23, 7, 1, 'L')
       if (t % 4 < 2) fill(canvas, 67, 22, 3, 1, '1')
       const written = (t % 72) * 2
       LINES.forEach((_, row) => {
@@ -121,86 +126,89 @@ export const solos: Record<SoloShow, Solo> = {
     },
   },
 
-  // Three jumps, each pressing the pile of lines flatter and wider.
+  // A jump onto a loose pile of lines, which it squashes flat.
   compact: {
     role: 'D',
     x: 66,
-    pose: t => ({ lift: pile(t) + at([4, 5, 5, 4, 2, 0, 0, 0], t) }),
+    pose: t => ({ lift: JUMP[t % JUMP.length]! }),
     props: (canvas, t) => {
-      const high = pile(t)
-      for (let i = 0; i < high; i += 1) {
-        const w = 32 - high * 2 + (i % 3)
-        fill(canvas, 73 - Math.floor(w / 2), 23 - i, w, 1, i % 2 === 0 ? 'W' : 'M')
+      const isFlat = t % JUMP.length >= LANDS && t % JUMP.length < JUMP.length - 2
+      for (let i = 0; i < 5; i += 1) {
+        fill(canvas, 54, 23 - i * (isFlat ? 1 : 2), 38, 1, i % 2 === 0 ? 'Z' : 'W')
       }
+    },
+    over: (canvas, t) => {
+      const age = (t % JUMP.length) - LANDS
+      if (age >= 0 && age < 4) ring(canvas, 73, 18, age + 1, 'Y')
     },
   },
 
+  // The signal grows, and never gets there.
   offline: {
     role: 'C',
     x: 53,
     pose: t => ({ lift: breath(t), isBlinking: t % 20 >= 17 }),
     props: (canvas, t) => {
-      const sent = Math.floor(t / 4) % 5
-      for (let i = 0; i < Math.min(sent, 3); i += 1) arc(canvas, 70, 14, 4 + i * 4)
-      if (sent >= 3) cross(canvas, 87, 11)
+      computer(canvas)
+      const time = Math.floor(t / 5) % 8
+      wifi(canvas, Math.min(time, 3))
+      if (time >= 5) cross(canvas, 86, 5)
+      for (let i = 0; i < 3; i += 1) fill(canvas, 68 + i * 2, 14 - i * 2 - (t % 2), 1, 1, 'Y')
     },
   },
 
   spent: {
     role: 'D',
-    x: 60,
+    x: 65,
     isResting: true,
     pose: t => ({ lift: t % 24 >= 12 ? -1 : 0, isBlinking: true }),
     props: (canvas, t) => {
-      clockFace(canvas, 90, 7, t)
-      snore(canvas, 77, 9, t)
+      clockFace(canvas, 50, 4, t)
+      fill(canvas, 62, 22, 34, 2, 'Q')
     },
     over: (canvas, t) => {
-      fill(canvas, 57, 23, 21, 1, '4')
       // The head is lower in the art for blocks of six, and does not sink.
-      const top = canvas.blocks === 'sixths' ? 16 : t % 24 >= 12 ? 14 : 13
-      fill(canvas, 63, top - 1, 8, 2, 'R')
-      fill(canvas, 65, top - 3, 6, 2, 'R')
-      fill(canvas, 68, top - 4, 5, 2, 'R')
-      fill(canvas, 73, top - 3, 2, 3, 'W')
+      const brow = canvas.blocks === 'sixths' ? 17 : t % 24 >= 12 ? 15 : 14
+      nightcap(canvas, 68, brow - 10)
+      snore(canvas, 87, 6, t)
     },
   },
 
   helperFail: {
     role: 'B',
-    x: 59,
-    isResting: true,
-    shift: t => (t < 14 ? 0 : -Math.min(Math.floor((t - 14) / 4), 8)),
+    x: 57,
+    shift: t => (t < 14 ? 0 : -Math.min(Math.floor((t - 14) / 4), 6)),
     pose: t => ({ lift: t < 6 ? at([2, 4, 5, 4, 2, 0], t) : -1, isBlinking: t % 16 >= 11 }),
     props: (canvas, t) => {
       computer(canvas)
-      if (t % 8 < 6) cross(canvas, 81, 7)
+      if (t >= 6) cross(canvas, 80, 5)
+      if (t >= 10 && t < 34) sweat(canvas, 68, 6 + Math.floor((t - 10) / 4))
     },
   },
 
   portal: {
     role: 'A',
-    x: 53,
-    isResting: true,
+    x: 50,
     pose: t => ({ lift: t >= 10 && t < 16 ? at([1, 2, 3, 3, 2, 1], t - 10) : 0 }),
-    props: (canvas, t) => portal(canvas, 86, 13, t),
+    props: (canvas, t) => portal(canvas, 84, 12, t),
     over: (canvas, t) => {
-      const flown = Math.min(Math.max(t - 12, 0) / 16, 1)
+      const flown = Math.max(t - 8, 0) / 18
       if (flown < 1) {
-        envelope(canvas, 64 + Math.round(flown * 18), 13 - Math.round(flown * (1 - flown) * 16))
+        envelope(canvas, 62 + Math.round(flown * 17), 9 - Math.round(flown * (1 - flown) * 24))
+      } else if (t < 30) {
+        ring(canvas, 84, 12, t - 26, 'Y')
       }
     },
   },
 
   letter: {
     role: 'D',
-    x: 80,
+    x: 51,
     pose: t => ({ lift: t >= 26 && t < 34 ? at([1, 3, 4, 4, 3, 1, 0, 0], t - 26) : 0 }),
-    props: (canvas, t) => portal(canvas, 57, 13, t),
+    props: (canvas, t) => portal(canvas, 84, 12, t),
     over: (canvas, t) => {
       const flown = Math.min(Math.max(t - 8, 0) / 16, 1)
-      if (t < 8) return
-      envelope(canvas, 57 + Math.round(flown * 25), 11 - Math.round(flown * 5))
+      if (t >= 8) envelope(canvas, 79 - Math.round(flown * 13), 9 + Math.round(flown * 4))
     },
   },
 
@@ -210,7 +218,10 @@ export const solos: Record<SoloShow, Solo> = {
     pose: t => ({ lift: breath(t), isBlinking: t % 27 === 20 }),
     props: (canvas, t) => {
       terminal(canvas)
-      for (let i = 0; i < Math.floor(t / 4) % 4; i += 1) fill(canvas, 78 + i * 5, 15, 2, 2, 'G')
+      // Three dashes bobbing in turn, to a tune.
+      const up = Math.floor(t / 4) % 3
+      for (let i = 0; i < 3; i += 1) fill(canvas, 78 + i * 5, i === up ? 13 : 15, 3, 1, 'G')
+      note(canvas, 63 + (t % 8 < 4 ? 0 : 1), 6 - (Math.floor(t / 3) % 4))
     },
   },
 
@@ -220,22 +231,14 @@ export const solos: Record<SoloShow, Solo> = {
     pose: t => ({ lift: t < 24 ? at([0, 2, 4, 5, 4, 2, 0, 0], t) : 0 }),
     props: canvas => {
       terminal(canvas)
-      tickMark(canvas, 80, 13)
+      tickMark(canvas, 79, 11)
     },
   },
 }
 
-function pile(tick: number): number {
-  return [8, 6, 4, 3, 3][Math.floor(tick / 8) % 5]!
-}
-
-/** A quarter of a wave going out to the right. */
-function arc(canvas: Canvas, x: number, y: number, radius: number) {
-  for (let i = -4; i <= 4; i += 1) {
-    const angle = (i / 4) * 0.8
-    fill(canvas, x + Math.round(Math.cos(angle) * radius), y + Math.round(Math.sin(angle) * radius), 1, 1, 'U')
-  }
-}
+/** How high the big one is, jump by jump, and when it lands on the pile. */
+const JUMP = [9, 9, 9, 8, 8, 10, 12, 13, 13, 12, 9, 5, 5, 4, 4, 5, 5, 4, 4, 5, 5, 5, 7, 9] as const
+const LANDS = 11
 
 /** A picture with two lines beside it, cut to the screen. */
 function card(canvas: Canvas, y: number) {

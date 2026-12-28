@@ -4,11 +4,11 @@ import { ROLES, ninjas } from '../sprites/ninjas'
 import type { Show } from '../state'
 import type { Pose } from './ninja'
 import { ninja } from './ninja'
-import { bug, butterfly, hearts, moon, more, smoke } from './props'
+import { bug, butterfly, hearts, moon, more, smoke, snore } from './props'
 import { solos } from './solo'
 import type { Area } from './stage'
 import { CORNER, STAGE } from './stage'
-import { arrive, attack, cheer, doze, duel, join, lineX, message, placeOf } from './team'
+import { arrive, atDesk, attack, cheer, doze, duel, join, lineX, message, placeOf } from './team'
 
 /** One tick is one frame of 100 ms. */
 export const TICK_MS = 100
@@ -25,6 +25,8 @@ export type Picture = {
   /** Someone else comes on, or from somewhere else: in a puff of smoke. */
   isEntering: boolean
   isCalm: boolean
+  /** Only the 40 x 16 pixels at the right foot show: what a terminal lets float. */
+  isNarrow?: boolean
   /** For small art in a terminal. */
   blocks?: 'quarters' | 'sixths'
   /** Where on the stage someone clicked, and how long ago. */
@@ -39,7 +41,7 @@ const BUGS = [
   { w: 16, h: 14 },
 ] as const
 
-const BUTTERFLY = { from: 300, to: 360 } as const
+const BUTTERFLY = { from: 300, to: 370 } as const
 
 export const CLICK_TICKS = 20
 
@@ -61,7 +63,7 @@ export function castOf(show: StageShow): string {
 }
 
 export function draw(picture: Picture): Sprite {
-  const { show, tick, isFree, isEntering, isCalm, click } = picture
+  const { show, tick, isFree, isEntering, isCalm, isNarrow, click } = picture
   const canvas = blank(STAGE.width, STAGE.height)
   if (picture.blocks) canvas.blocks = picture.blocks
 
@@ -87,11 +89,17 @@ export function draw(picture: Picture): Sprite {
 
     case 'helpers': {
       const ages = picture.helpers
+      const extra = ages.length - 3
+      // With a bug about, or less room, they stand in line.
+      if (picture.bug === 0 && isFree('desk', { x: 0, y: 2, w: STAGE.width, h: 22 })) {
+        atDesk(canvas, ages, tick, isCalm)
+        if (extra > 0) more(canvas, 81, 7, extra)
+        break
+      }
       line(ROLES.slice(0, 1 + ages.length), (role, i) => {
         // The leader has been here all along.
         join(canvas, role, tick, i === 0 ? 99 : ages[i - 1]!, isCalm)
       })
-      const extra = ages.length - 3
       if (extra > 0 && isFree('more', { x: 88, y: 0, w: 8, h: 6 })) more(canvas, 88, 1, extra)
       break
     }
@@ -102,8 +110,14 @@ export function draw(picture: Picture): Sprite {
       break
 
     case 'asleep': {
+      if (isNarrow && isFree('sky', { x: 57, y: 9, w: 39, h: 15 })) {
+        doze(canvas, 'A', 57, tick, false)
+        snore(canvas, 71, 17, tick)
+        moon(canvas, 83, 9)
+        break
+      }
       const hasSky = isFree('sky', { x: 28, y: 0, w: 68, h: 12 })
-      if (hasSky) moon(canvas, 87, 1)
+      if (hasSky) moon(canvas, 83, 0)
       const there = ROLES.filter(role => isFree(role, placeOf(role)))
       for (const role of there) doze(canvas, role, lineX(role), tick, hasSky)
       if (there.length === 0) doze(canvas, 'A', cornerX('A'), tick, false)
@@ -115,10 +129,15 @@ export function draw(picture: Picture): Sprite {
       const time = tick % 400
       alone('A', idle(tick, isCalm))
       const isVisiting = !isCalm && time >= BUTTERFLY.from && time < BUTTERFLY.to
-      if (isVisiting && isFree('butterfly', { x: 48, y: 0, w: 48, h: 13 })) {
+      if (isVisiting && isNarrow && isFree('butterfly', { x: 56, y: 8, w: 24, h: 14 })) {
+        const turn = ((time - BUTTERFLY.from) / (BUTTERFLY.to - BUTTERFLY.from)) * Math.PI * 4
+        butterfly(canvas, 62 + Math.round(Math.cos(turn) * 6), 12 + Math.round(Math.sin(turn) * 4), tick)
+      } else if (isVisiting && isFree('butterfly', { x: 50, y: 0, w: 46, h: 20 })) {
         const flown = (time - BUTTERFLY.from) / (BUTTERFLY.to - BUTTERFLY.from)
-        const x = 90 - Math.round(flown * 42)
-        butterfly(canvas, x, 4 + Math.round(Math.sin(flown * 14) * 3), tick)
+        // In over the head, a loop beside the ninja, and off again.
+        const x = 71 + Math.round(Math.cos(flown * Math.PI * 2) * 21)
+        const y = flown < 0.5 ? 2 + flown * 12 : 14 - (flown - 0.5) * 28
+        butterfly(canvas, x, Math.max(Math.round(y + Math.sin(flown * 30) * 2), 0), tick)
       }
       waiting(cornerX('A') - 2)
       break
@@ -148,8 +167,9 @@ export function draw(picture: Picture): Sprite {
     }
   }
 
-  if (click && isFree('hearts', { x: click.x - 8, y: 0, w: 18, h: 12 })) {
-    hearts(canvas, click.x, click.age)
+  const top = isNarrow ? 8 : 0
+  if (click && isFree('hearts', { x: click.x - 8, y: top, w: 18, h: 12 })) {
+    hearts(canvas, click.x, click.age, top)
   }
 
   return toSprite(canvas)
@@ -157,7 +177,7 @@ export function draw(picture: Picture): Sprite {
   function alone(role: Role, pose: Pose) {
     const x = cornerX(role)
     const lift = click ? hopOf(click.age) : pose.lift
-    ninja(canvas, role, x, tick, { ...pose, lift, hasGear: true })
+    ninja(canvas, role, x, tick, { ...pose, lift, hasGear: true, hasAura: click !== undefined })
     if (isEntering) smoke(canvas, x + ninjas[role].sprite[0]!.length / 2, tick)
   }
 

@@ -68,6 +68,7 @@ tiny-guardians/
   hooks/stage.tsx             the Client: clock, animation, drawing
   hooks/scenes/draw.ts        a show and a tick -> the stage in pixels
   hooks/scenes/solo.ts        acts one ninja plays; team.ts: arrive, cheer, fight
+  hooks/scenes/program.ts     the order of `/guardians demo`
   hooks/sprites/ninjas.ts
   hooks/draw/pixels.ts        pixels -> Box rectangles (desktop)
   hooks/draw/cells.ts         pixels -> half or quarter blocks (terminal)
@@ -202,7 +203,7 @@ Ninja power colours (auras, confetti): leader #EB5A5A, tiny #FAD75A, straw hat #
 Sprites are bottom-aligned on one ground line. Gear-up shows a ring of sparks in the power colour; a change of ninja shows a smoke puff.
 
 ## 9. The 21 animations
-Stage is 96 x 56 logical pixels in the previews; the mod draws 96 x 24 (12 rows). What would cover text is left out, down to one ninja in the corner. One frame = 100 ms. Shared props: computer screen, envelope, portal (two rotating arcs), tick, cross, zzz, sparkle burst, per-hero aura particles in the power colour.
+Stage is 96 x 56 logical pixels in the previews; the mod draws 96 x 24 (12 rows). The props' pixels are taken from `ninjas-all-animations.html` (Sandy: match it). What would cover text is left out, down to one ninja in the corner. One frame = 100 ms. Shared props: computer screen, envelope, portal (two rotating arcs), tick, cross, zzz, sparkle burst, per-hero aura particles in the power colour.
 
 | # | Name | Role | What happens | Frames |
 |---|---|---|---|---|
@@ -235,13 +236,15 @@ The GIFs in `reference/` are the visual target, and `reference/preview-scenes.py
 - Hooks pass the `Scene` as props. The `Client` picks the frame from time since the act began.
 - Desktop: merge equal-coloured neighbour pixels into rectangles, draw each as an absolute `Box` with `backgroundColor`. Two art pixels per column (`GRAIN` in `scenes/stage.ts`): one per column looked too big (Sandy, 28 Dec 2026). Keep well under the element limit.
 - Terminal, by size (Sandy: the same as the desktop, so `big` is the default; the same drawing at the same size is not possible in characters): `small` is 2 x 2 quarter blocks with simple art (`snug` in `sprites/ninjas.ts`); `sharp` is 2 x 3 blocks with art close to the desktop's (`fine`), but VS Code recolours those unless `terminal.integrated.minimumContrastRatio` is 1; `big` (default) is the desktop's art in half blocks, twice the size. A small cell holds two colours at most, so its art is aligned to the cells; transparent stays the terminal's background. Scale sprites down or show fewer helpers when narrow.
+- **A fullscreen terminal lets only 40 x 8 cells float** (`floatColumns`, `floatRows`, measured live on 2.1.358 at any window size), so whole scenes cannot float there. They play in `AbovePrompt` instead (`hasBand` in `register.tsx`), only while something goes on; idle and asleep float in the corner. Test with these limits, not with more room.
+- Try changes in a real terminal too, and leave with `/exit`: killing sessions early makes Claude Code turn fullscreen off.
 - Mount point: `ui.render` for `BesidePrompt`, with a zero-size box and an absolute child anchored above the prompt (see how busy-clawd does it). Fallback for the classic terminal: `AbovePrompt`, off by default.
 - Always return `next(e)` output too, so other mods still draw.
 - Respect reduced motion: show a still pose. Do not draw for screen readers. Stop timers when nothing is moving or the window is unfocused.
 - Colours must read on dark and light themes; give dark sprites a 1 px lighter edge if needed. Set no theme.
 
 ## 11. Settings: `/guardians`
-`/guardians` shows help. `/guardians off`, `/guardians on`, `/guardians calm` (no idles, no flashes), `/guardians small`, `sharp` and `big` (terminal size). Save with `$.store`.
+`/guardians` shows help. `/guardians off`, `/guardians on`, `/guardians calm` (no idles, no flashes), `/guardians small`, `sharp` and `big` (terminal size). `/guardians demo` plays all 21 animations once, each with its name (`scenes/program.ts`), over any text; a message stops it. Save with `$.store`.
 
 ## 12. Testing and checks
 - `claude plugin validate .` and `claude plugin test` must pass after every milestone.

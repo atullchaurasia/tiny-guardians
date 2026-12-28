@@ -31,7 +31,7 @@ To try it from a copy of this folder instead: `claude --plugin-dir .`
 - **Also:** arriving, writing a reply, compacting, messages between agents and sessions, background commands, no connection, out of usage, a visiting butterfly, and sleep after five quiet minutes.
 - **Click a ninja.** Go on.
 
-They keep out of the way: whatever would cover text is left out, down to one ninja in the corner. The whole team needs about 96 free columns.
+They keep out of the way. In a terminal, scenes play in a strip above the prompt, which is there only while something goes on; then one ninja waits in the corner. That needs a window of at least 28 rows and 60 columns, and about 101 columns for the whole team. In a smaller one, and with `/guardians calm`, there is just the one ninja. In the desktop app, whatever would cover text is left out.
 
 ## Settings
 
@@ -40,6 +40,7 @@ They keep out of the way: whatever would cover text is left out, down to one nin
 | `/guardians on` | show them |
 | `/guardians off` | hide them |
 | `/guardians calm` | no idle play and no flashes |
+| `/guardians demo` | play all 21 animations once, each with its name, over whatever text is there; a message stops it |
 | `/guardians small` | in a terminal: small and simple, for any terminal |
 | `/guardians sharp` | in a terminal: small, and close to the desktop app's drawings |
 | `/guardians big` | in a terminal: exactly the desktop app's drawings, at twice the size (as it comes) |

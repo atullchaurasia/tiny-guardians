@@ -58,6 +58,8 @@ declare module 'claude-code' {
       settings: Shaped<Settings>
       /** True for a while after the drawing failed. */
       isBroken: boolean
+      /** True while `/guardians demo` plays. */
+      isDemo: boolean
       faults: number
     }
   }

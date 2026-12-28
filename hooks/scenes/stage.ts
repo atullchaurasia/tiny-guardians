@@ -17,4 +17,10 @@ export const GRAIN: Record<Art, { across: number; down: number }> = {
   sixths: { across: 2, down: 3 },
 }
 
+/** The most a terminal lets float, in cells: one ninja, and a little beside it. */
+export const FLOAT = { columns: 40, rows: 8 } as const
+
+/** Rows of text at their feet that the team can stand on, where there is room to rise. */
+export const MOST_FOOTING = 2
+
 export type Area = { x: number; y: number; w: number; h: number }

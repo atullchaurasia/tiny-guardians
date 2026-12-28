@@ -26,15 +26,56 @@ To try it from a copy of this folder instead: `claude --plugin-dir .`
 
 ## What you will see
 
-| | |
-|---|---|
-| ![Thinking](docs/think.gif) Thinking | ![Running a command](docs/command.gif) Running a command |
-| ![Editing](docs/edit.gif) Editing a file | ![Reading](docs/read.gif) Reading or searching |
-| ![Web](docs/web.gif) Browsing the web | ![Finished](docs/done.gif) Finished |
+All 21 animations. The whole team:
+
+<table>
+<tr>
+<td align="center"><img src="docs/arrive.gif" width="384" alt="Arriving"><br>Arriving</td>
+<td align="center"><img src="docs/done.gif" width="384" alt="Finished"><br>Finished</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/subagents-join.gif" width="384" alt="Subagents join"><br>Subagents join</td>
+<td align="center"><img src="docs/message-subagent.gif" width="384" alt="Messaging a subagent"><br>Messaging a subagent</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/asleep.gif" width="384" alt="Falling asleep"><br>Falling asleep</td>
+<td align="center"><img src="docs/bug-attack.gif" width="384" alt="Bug attack"><br>Bug attack</td>
+</tr>
+</table>
+
+One ninja at a time:
+
+<table>
+<tr>
+<td align="center"><img src="docs/think.gif" width="240" alt="Thinking"><br>Thinking</td>
+<td align="center"><img src="docs/command.gif" width="240" alt="Running a command"><br>Running a command</td>
+<td align="center"><img src="docs/edit.gif" width="240" alt="Editing a file"><br>Editing a file</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/read.gif" width="240" alt="Reading or searching"><br>Reading or searching</td>
+<td align="center"><img src="docs/web.gif" width="240" alt="Browsing the web"><br>Browsing the web</td>
+<td align="center"><img src="docs/reply.gif" width="240" alt="Writing a reply"><br>Writing a reply</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/compact.gif" width="240" alt="Compacting"><br>Compacting</td>
+<td align="center"><img src="docs/subagent-fails.gif" width="240" alt="A subagent fails"><br>A subagent fails</td>
+<td align="center"><img src="docs/background.gif" width="240" alt="Background command"><br>Background command</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/message-session.gif" width="240" alt="Messaging a session"><br>Messaging a session</td>
+<td align="center"><img src="docs/hear-from-session.gif" width="240" alt="Hearing from a session"><br>Hearing from a session</td>
+<td align="center"><img src="docs/no-connection.gif" width="240" alt="No connection"><br>No connection</td>
+</tr>
+<tr>
+<td align="center"><img src="docs/out-of-usage.gif" width="240" alt="Out of usage"><br>Out of usage</td>
+<td align="center"><img src="docs/waiting.gif" width="240" alt="Waiting for you"><br>Waiting for you</td>
+<td align="center"><img src="docs/click.gif" width="240" alt="You click a ninja"><br>You click a ninja</td>
+</tr>
+</table>
 
 - **Bugs.** A failed command leaves a bug in the corner. More failures make it bigger. The next command that works starts the fight. A command you refuse or stop is not a failure.
 - **Subagents** join the leader, one ninja each, and a count when there are more than three.
-- **Also:** arriving, writing a reply, compacting, messages between agents and sessions, background commands, no connection, out of usage, a visiting butterfly, and sleep after five quiet minutes.
+- **Quiet times.** A butterfly visits now and then, and after five quiet minutes they fall asleep.
 - **Click a ninja.** Go on.
 
 They keep out of the way:

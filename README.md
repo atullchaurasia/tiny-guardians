@@ -174,8 +174,4 @@ claude plugin test .
 
 The first runs Claude Code with this copy and reloads it as you edit. The other two are the checks.
 
-## Credits
-
-Inspired by [busy-clawd](https://github.com/samyin999/busy-clawd). No code or art is taken from it. The characters are original.
-
 [MIT](LICENSE)

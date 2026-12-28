@@ -2,7 +2,9 @@
 
 Four tiny ninjas live on your Claude Code prompt. They act out what Claude is doing, and when a command fails they team up to squash the bug.
 
-![The team fights a bug](docs/bug-attack.gif)
+![The ninjas on the message box: they think, read, bring in helpers, edit and run the tests. The tests fail and a bug appears. When the tests pass, the team squashes it.](docs/demo.gif)
+
+*The animations are the real ones. The message box around them is drawn for this picture.*
 
 Fan-made. Not made or endorsed by Anthropic.
 

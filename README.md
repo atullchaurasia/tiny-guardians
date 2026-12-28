@@ -10,19 +10,41 @@ Fan-made. Not made or endorsed by Anthropic.
 
 Needs Claude Code 2.1.334 or newer (`claude --version`; update with `claude update`).
 
+Run this once in a normal terminal. It covers the terminal, VS Code's terminal and the Claude desktop app on that computer:
+
 ```
 claude plugin install tiny-guardians --marketplace atullchaurasia/tiny-guardians
 ```
 
-In the terminal, turn on the fullscreen layout with `/tui fullscreen`. Then type `/guardians demo` to see every animation.
+## How to use it
 
-To get a newer version, run this and restart Claude Code:
+### In a terminal, or the terminal inside VS Code
+
+1. Open the terminal (in VS Code: Ctrl + `) and make it at least 28 rows tall.
+2. Start Claude Code: `claude`
+3. Turn on the fullscreen layout, once: `/tui fullscreen`
+4. See every animation: `/guardians demo`
+
+The ninjas do not show in VS Code's Claude side panel.
+
+### In the Claude desktop app
+
+1. Update the app, then close it and open it again.
+2. Open the **Code** tab, choose a folder and start a new **local** session.
+3. See every animation: `/guardians demo`
+
+If they do not show, type `/status` there: the app has its own copy of Claude Code, which must be 2.1.334 or newer too. They do not show in normal chats or cloud sessions.
+
+After that, use Claude Code as usual. The ninjas come by themselves.
+
+### Update or remove
 
 ```
 claude plugin update tiny-guardians
+claude plugin uninstall tiny-guardians
 ```
 
-To try it from a copy of this folder instead: `claude --plugin-dir .`
+Restart Claude Code after an update.
 
 ## What you will see
 
